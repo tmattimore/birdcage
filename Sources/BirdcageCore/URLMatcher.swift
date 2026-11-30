@@ -6,6 +6,11 @@ public enum URLMatcher {
         "twitter.com",
     ]
 
+    public static let allowedHosts: Set<String> = [
+        "api.x.com",
+        "api.twitter.com",
+    ]
+
     public static func isBlockedURL(_ raw: String) -> Bool {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty,
@@ -25,6 +30,9 @@ public enum URLMatcher {
             .lowercased()
             .trimmingCharacters(in: CharacterSet(charactersIn: "."))
         guard !host.isEmpty else { return false }
+        if allowedHosts.contains(host) {
+            return false
+        }
         for root in blockedRootDomains {
             if host == root || host.hasSuffix("." + root) {
                 return true

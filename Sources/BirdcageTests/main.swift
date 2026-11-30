@@ -21,7 +21,6 @@ do {
         "https://www.x.com/mrnugget/status/12345",
         "http://mobile.x.com/notifications",
         "https://TWITTER.COM/home",
-        "https://api.twitter.com/2/tweets",
         "https://pro.x.com:443/i/decks",
     ]
     for url in blocked {
@@ -29,6 +28,8 @@ do {
     }
 
     let allowed = [
+        "https://api.x.com/2/tweets",
+        "https://api.twitter.com/2/tweets",
         "https://myx.com",
         "https://nottwitter.com",
         "https://example.com/?ref=https://x.com",
@@ -60,6 +61,8 @@ do {
     expect(blockedOnce.contains("127.0.0.1 x.com"), "Should block x.com over IPv4")
     expect(blockedOnce.contains("::1 x.com"), "Should block x.com over IPv6")
     expect(blockedOnce.contains("twitter.com"), "Should block twitter.com")
+    expect(!blockedOnce.contains("api.x.com"), "Should keep api.x.com unblocked for CLI/API clients")
+    expect(!blockedOnce.contains("api.twitter.com"), "Should keep api.twitter.com unblocked for CLI/API clients")
     expect(blockedOnce.contains("127.0.0.1\tlocalhost"), "Should preserve existing localhost entry")
 
     let blockedTwice = HostsFileEditor.applyingBlock(to: blockedOnce)

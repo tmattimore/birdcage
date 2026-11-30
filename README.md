@@ -10,7 +10,7 @@ Built from this prompt with [Amp](https://ampcode.com) using Gemini 4 Neon:
 
 ## What it does
 
-- **1-click blocking from the menu bar:** Blocks `x.com`, `twitter.com`, and their subdomains (`www`, `mobile`, `api`, `pro`, `tweetdeck`, `syndication`, `abs.twimg.com`, `pbs.twimg.com`) in `/etc/hosts` (IPv4 + IPv6) and flushes the macOS DNS cache.
+- **1-click blocking from the menu bar:** Blocks `x.com`, `twitter.com`, and their web/media subdomains (`www`, `mobile`, `pro`, `tweetdeck`, `syndication`, `abs.twimg.com`, `pbs.twimg.com`) in `/etc/hosts` (IPv4 + IPv6) and flushes the macOS DNS cache. Leaves `api.x.com` and `api.twitter.com` unblocked so CLI/API clients (`x-cli`, crons, etc.) keep working while web browsing is caged.
 - **Active browser tab watchdog:** Watches running browsers (Chrome, Brave, Arc, Safari) and immediately redirects any open or newly opened X/Twitter tab to a local focus page (`http://127.0.0.1:48912/blocked`) displaying your goals for the day (with working checkboxes) and a roast.
 - **No sneaky exit:** While caged, `Quit` and `⌘Q` are disabled. Even if you force-kill the app, `/etc/hosts` stays blocked and Birdcage resumes in caged mode on relaunch.
 - **Optional 1-click root helper:** Installs a tiny hardcoded root script at `/usr/local/libexec/birdcage-hosts` with a narrow `/etc/sudoers.d/birdcage` rule (`block`, `unblock`, `status` only) so locking never asks for your password again.
