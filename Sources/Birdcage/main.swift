@@ -7,7 +7,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var statusItem: NSStatusItem!
     private var popover: NSPopover!
     private var controller: AppController!
+    private var popoverVM: PopoverViewModel!
     private var gauntletWindow: NSWindow?
+    private var gauntletVM: GauntletViewModel?
     private var globalClickMonitor: Any?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -15,6 +17,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         setupMainMenu()
 
         controller = AppController()
+        popoverVM = PopoverViewModel()
         controller.onStatusAppearanceChanged = { [weak self] in
             self?.updateStatusButton()
         }
@@ -34,7 +37,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         popover.behavior = .transient
         popover.animates = true
         let hostingController = NSHostingController(
-            rootView: MenuBarPopoverView(controller: controller)
+            rootView: MenuBarPopoverView(controller: controller, vm: popoverVM)
         )
         hostingController.sizingOptions = [.preferredContentSize]
         popover.contentViewController = hostingController
@@ -138,7 +141,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         window.center()
         window.delegate = self
 
-        let view = UnblockGauntletView(controller: controller) { [weak self] in
+        let vm = GauntletViewModel()
+        gauntletVM = vm
+        let view = UnblockGauntletView(controller: controller, vm: vm) { [weak self] in
             self?.closeGauntletWindow()
         }
         window.contentViewController = NSHostingController(rootView: view)
@@ -151,11 +156,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private func closeGauntletWindow() {
         gauntletWindow?.close()
         gauntletWindow = nil
+        gauntletVM = nil
     }
 
     func windowWillClose(_ notification: Notification) {
         if let closed = notification.object as? NSWindow, closed == gauntletWindow {
             gauntletWindow = nil
+            gauntletVM = nil
         }
     }
 }

@@ -1,10 +1,16 @@
 import BirdcageCore
+import Combine
 import SwiftUI
+
+@MainActor
+final class PopoverViewModel: ObservableObject {
+    @Published var newGoalText: String = ""
+    @Published var hoveredGoalID: UUID?
+}
 
 struct MenuBarPopoverView: View {
     @ObservedObject var controller: AppController
-    @State private var newGoalText: String = ""
-    @State private var hoveredGoalID: UUID?
+    @ObservedObject var vm: PopoverViewModel
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -201,7 +207,7 @@ struct MenuBarPopoverView: View {
             }
 
             HStack(spacing: 6) {
-                TextField("What actually matters today?", text: $newGoalText)
+                TextField("What actually matters today?", text: $vm.newGoalText)
                     .textFieldStyle(.roundedBorder)
                     .font(.system(size: 12.5))
                     .onSubmit(submitGoal)
@@ -211,7 +217,7 @@ struct MenuBarPopoverView: View {
                         .font(.system(size: 12, weight: .semibold))
                 }
                 .buttonStyle(.bordered)
-                .disabled(newGoalText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .disabled(vm.newGoalText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
 
             if controller.store.state.goals.isEmpty {
@@ -250,7 +256,7 @@ struct MenuBarPopoverView: View {
                         .lineLimit(2)
                         .frame(maxWidth: .infinity, alignment: .leading)
 
-                    if hoveredGoalID == goal.id {
+                    if vm.hoveredGoalID == goal.id {
                         Button {
                             controller.store.deleteGoal(id: goal.id)
                         } label: {
@@ -265,10 +271,10 @@ struct MenuBarPopoverView: View {
                 .padding(.horizontal, 4)
                 .background(
                     RoundedRectangle(cornerRadius: 6)
-                        .fill(hoveredGoalID == goal.id ? Color.primary.opacity(0.05) : Color.clear)
+                        .fill(vm.hoveredGoalID == goal.id ? Color.primary.opacity(0.05) : Color.clear)
                 )
                 .onHover { hovering in
-                    hoveredGoalID = hovering ? goal.id : nil
+                    vm.hoveredGoalID = hovering ? goal.id : nil
                 }
             }
         }
@@ -332,8 +338,8 @@ struct MenuBarPopoverView: View {
     }
 
     private func submitGoal() {
-        controller.store.addGoal(newGoalText)
-        newGoalText = ""
+        controller.store.addGoal(vm.newGoalText)
+        vm.newGoalText = ""
     }
 
     private func iconName(for kind: StatusBanner.Kind) -> String {

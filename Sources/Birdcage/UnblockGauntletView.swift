@@ -3,49 +3,57 @@ import BirdcageCore
 import Combine
 import SwiftUI
 
-struct UnblockGauntletView: View {
-    @ObservedObject var controller: AppController
-    let onClose: () -> Void
-
+@MainActor
+final class GauntletViewModel: ObservableObject {
     // Stage 1..5
-    @State private var stage: Int
-    @State private var isWindowActive: Bool = true
-
-    init(controller: AppController, initialStage: Int = 1, onClose: @escaping () -> Void) {
-        self.controller = controller
-        self.onClose = onClose
-        self._stage = State(initialValue: initialStage)
-    }
+    @Published var stage: Int
+    @Published var isWindowActive: Bool = true
 
     // Stage 1: Reality Check
-    @State private var stage1Roast: String = Roasts.random(from: Roasts.stage1Roasts)
-    @State private var selectedExcuseIndex: Int? = nil
-    @State private var stage1Remaining: Int = 10
+    @Published var stage1Roast: String = Roasts.random(from: Roasts.stage1Roasts)
+    @Published var selectedExcuseIndex: Int? = nil
+    @Published var stage1Remaining: Int = 10
 
     // Stage 2: No-Paste Confession
-    @State private var targetConfession: String = Roasts.random(from: Roasts.confessions)
-    @State private var typedConfession: String = ""
-    @State private var pasteAttempts: Int = 0
-    @State private var pasteBanner: String? = nil
+    @Published var targetConfession: String = Roasts.random(from: Roasts.confessions)
+    @Published var typedConfession: String = ""
+    @Published var pasteAttempts: Int = 0
+    @Published var pasteBanner: String? = nil
 
     // Stage 3: Moving Target ("Chase Your Dignity")
-    @State private var dodgeClicks: Int = 0
-    @State private var dodgesLeftForTarget: Int = 2
-    @State private var targetPosition: CGPoint = CGPoint(x: 240, y: 92)
-    @State private var dodgeStatusText: String = Roasts.dodgeTaunts[0]
+    @Published var dodgeClicks: Int = 0
+    @Published var dodgesLeftForTarget: Int = 2
+    @Published var targetPosition: CGPoint = CGPoint(x: 240, y: 92)
+    @Published var dodgeStatusText: String = Roasts.dodgeTaunts[0]
 
     // Stage 4: Prefrontal Cortex Math (3 problems)
-    @State private var mathSolved: Int = 0
-    @State private var currentMath: MathChallenge = MathChallenge.generate()
-    @State private var mathInput: String = ""
-    @State private var mathFeedback: String? = nil
+    @Published var mathSolved: Int = 0
+    @Published var currentMath: MathChallenge = MathChallenge.generate()
+    @Published var mathInput: String = ""
+    @Published var mathFeedback: String? = nil
 
     // Stage 5: 15-Second Hold of Shame
-    @State private var isHolding: Bool = false
-    @State private var holdElapsed: Double = 0.0
-    @State private var holdCompleted: Bool = false
-    @State private var earlyReleaseNote: String? = nil
-    @State private var unblockError: String? = nil
+    @Published var isHolding: Bool = false
+    @Published var holdElapsed: Double = 0.0
+    @Published var holdCompleted: Bool = false
+    @Published var earlyReleaseNote: String? = nil
+    @Published var unblockError: String? = nil
+
+    init(initialStage: Int = 1) {
+        self.stage = initialStage
+    }
+}
+
+struct UnblockGauntletView: View {
+    @ObservedObject var controller: AppController
+    @ObservedObject var vm: GauntletViewModel
+    let onClose: () -> Void
+
+    init(controller: AppController, vm: GauntletViewModel, onClose: @escaping () -> Void) {
+        self.controller = controller
+        self.vm = vm
+        self.onClose = onClose
+    }
 
     private let secondTimer = Timer.publish(every: 1.0, on: .main, in: .common).autoconnect()
     private let holdTimer = Timer.publish(every: 0.05, on: .main, in: .common).autoconnect()
@@ -58,7 +66,7 @@ struct UnblockGauntletView: View {
             Divider()
 
             Group {
-                switch stage {
+                switch vm.stage {
                 case 1: stage1View
                 case 2: stage2View
                 case 3: stage3View
@@ -74,34 +82,34 @@ struct UnblockGauntletView: View {
         }
         .frame(width: 620, height: 620)
         .onReceive(secondTimer) { _ in
-            if stage == 1 && isWindowActive && stage1Remaining > 0 {
-                stage1Remaining -= 1
+            if vm.stage == 1 && vm.isWindowActive && vm.stage1Remaining > 0 {
+                vm.stage1Remaining -= 1
             }
         }
         .onReceive(holdTimer) { _ in
-            guard stage == 5 && !holdCompleted else { return }
-            if isHolding && isWindowActive {
-                holdElapsed = min(holdTargetSeconds, holdElapsed + 0.05)
-                if holdElapsed >= holdTargetSeconds {
-                    holdCompleted = true
-                    isHolding = false
-                    earlyReleaseNote = nil
+            guard vm.stage == 5 && !vm.holdCompleted else { return }
+            if vm.isHolding && vm.isWindowActive {
+                vm.holdElapsed = min(holdTargetSeconds, vm.holdElapsed + 0.05)
+                if vm.holdElapsed >= holdTargetSeconds {
+                    vm.holdCompleted = true
+                    vm.isHolding = false
+                    vm.earlyReleaseNote = nil
                 }
-            } else if holdElapsed > 0 {
-                let formatted = String(format: "%.1f", holdElapsed)
-                earlyReleaseNote = isWindowActive
+            } else if vm.holdElapsed > 0 {
+                let formatted = String(format: "%.1f", vm.holdElapsed)
+                vm.earlyReleaseNote = vm.isWindowActive
                     ? "Let go at \(formatted)s! Almost showed self-control. Back to zero."
                     : "Switched windows at \(formatted)s! Eyes on the shame button. Back to zero."
-                holdElapsed = 0
-                isHolding = false
+                vm.holdElapsed = 0
+                vm.isHolding = false
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in
-            isWindowActive = false
-            isHolding = false
+            vm.isWindowActive = false
+            vm.isHolding = false
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            isWindowActive = true
+            vm.isWindowActive = true
         }
     }
 
@@ -122,8 +130,8 @@ struct UnblockGauntletView: View {
             HStack(spacing: 6) {
                 ForEach(1...5, id: \.self) { step in
                     Capsule()
-                        .fill(step <= stage ? Color.red : Color.primary.opacity(0.14))
-                        .frame(width: step == stage ? 26 : 14, height: 6)
+                        .fill(step <= vm.stage ? Color.red : Color.primary.opacity(0.14))
+                        .frame(width: step == vm.stage ? 26 : 14, height: 6)
                 }
             }
         }
@@ -132,7 +140,7 @@ struct UnblockGauntletView: View {
     }
 
     private var stageTitle: String {
-        switch stage {
+        switch vm.stage {
         case 1: return "Step 1 of 5: Confront Your Goals"
         case 2: return "Step 2 of 5: Type Your Confession"
         case 3: return "Step 3 of 5: Chase Your Dignity"
@@ -151,7 +159,7 @@ struct UnblockGauntletView: View {
                     .font(.system(size: 20))
                     .foregroundStyle(.orange)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(stage1Roast)
+                    Text(vm.stage1Roast)
                         .font(.system(size: 14, weight: .semibold))
                         .fixedSize(horizontal: false, vertical: true)
                     let lasted = DurationFormatter.short(controller.store.currentSessionDuration(now: controller.now))
@@ -199,11 +207,11 @@ struct UnblockGauntletView: View {
 
                 ForEach(Array(Roasts.excuses.enumerated()), id: \.offset) { idx, excuse in
                     Button {
-                        selectedExcuseIndex = idx
+                        vm.selectedExcuseIndex = idx
                     } label: {
                         HStack(spacing: 10) {
-                            Image(systemName: selectedExcuseIndex == idx ? "largecircle.fill.circle" : "circle")
-                                .foregroundStyle(selectedExcuseIndex == idx ? .red : .secondary)
+                            Image(systemName: vm.selectedExcuseIndex == idx ? "largecircle.fill.circle" : "circle")
+                                .foregroundStyle(vm.selectedExcuseIndex == idx ? .red : .secondary)
                             Text(excuse)
                                 .font(.system(size: 12.5))
                                 .foregroundStyle(.primary)
@@ -214,7 +222,7 @@ struct UnblockGauntletView: View {
                         .padding(.vertical, 7)
                         .background(
                             RoundedRectangle(cornerRadius: 8)
-                                .fill(selectedExcuseIndex == idx ? Color.red.opacity(0.12) : Color.primary.opacity(0.03))
+                                .fill(vm.selectedExcuseIndex == idx ? Color.red.opacity(0.12) : Color.primary.opacity(0.03))
                         )
                     }
                     .buttonStyle(.plain)
@@ -224,23 +232,23 @@ struct UnblockGauntletView: View {
             Spacer(minLength: 0)
 
             HStack {
-                if !isWindowActive && stage1Remaining > 0 {
+                if !vm.isWindowActive && vm.stage1Remaining > 0 {
                     Label("Hey! Eyes on the shame window! Timer paused.", systemImage: "eye.trianglebadge.exclamationmark")
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(.orange)
-                } else if stage1Remaining > 0 {
-                    Text("Sit with your choices for \(stage1Remaining)s...")
+                } else if vm.stage1Remaining > 0 {
+                    Text("Sit with your choices for \(vm.stage1Remaining)s...")
                         .font(.system(size: 12))
                         .foregroundStyle(.secondary)
                         .monospacedDigit()
                 }
                 Spacer()
-                Button(stage1Remaining > 0 ? "Wait \(stage1Remaining)s..." : "Continue My Downfall →") {
-                    stage = 2
+                Button(vm.stage1Remaining > 0 ? "Wait \(vm.stage1Remaining)s..." : "Continue My Downfall →") {
+                    vm.stage = 2
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(.red)
-                .disabled(stage1Remaining > 0 || selectedExcuseIndex == nil)
+                .disabled(vm.stage1Remaining > 0 || vm.selectedExcuseIndex == nil)
             }
         }
     }
@@ -248,7 +256,7 @@ struct UnblockGauntletView: View {
     // MARK: - Stage 2: No-Paste Confession
 
     private var stage2View: some View {
-        let isExactMatch = typedConfession == targetConfession
+        let isExactMatch = vm.typedConfession == vm.targetConfession
         return VStack(alignment: .leading, spacing: 14) {
             Text("Type the exact confession below, character for character. Copy-paste is disabled.")
                 .font(.system(size: 13))
@@ -266,7 +274,7 @@ struct UnblockGauntletView: View {
                 )
                 .textSelection(.disabled)
 
-            if let pasteBanner {
+            if let pasteBanner = vm.pasteBanner {
                 HStack(spacing: 8) {
                     Image(systemName: "hand.raised.fill")
                         .foregroundStyle(.red)
@@ -284,11 +292,11 @@ struct UnblockGauntletView: View {
                     .font(.system(size: 10.5, weight: .bold))
                     .foregroundStyle(.secondary)
 
-                NoPasteTextEditor(text: $typedConfession) {
-                    pasteAttempts += 1
-                    pasteBanner = pasteAttempts == 1
+                NoPasteTextEditor(text: $vm.typedConfession) {
+                    vm.pasteAttempts += 1
+                    vm.pasteBanner = vm.pasteAttempts == 1
                         ? "Caught trying to Cmd+V your dignity away. Type every shameful letter."
-                        : "Attempt #\(pasteAttempts) to paste! Truly shameless. Use your fingers."
+                        : "Attempt #\(vm.pasteAttempts) to paste! Truly shameless. Use your fingers."
                 }
                 .frame(height: 120)
                 .background(
@@ -304,12 +312,12 @@ struct UnblockGauntletView: View {
             Spacer(minLength: 0)
 
             HStack {
-                Text("\(typedConfession.count) / \(targetConfession.count) characters")
+                Text("\(vm.typedConfession.count) / \(vm.targetConfession.count) characters")
                     .font(.system(size: 12, design: .monospaced))
                     .foregroundStyle(isExactMatch ? .green : .secondary)
                 Spacer()
                 Button("I Have Signed My Shame →") {
-                    stage = 3
+                    vm.stage = 3
                     moveTargetRandomly(within: CGSize(width: 572, height: 220))
                 }
                 .buttonStyle(.borderedProminent)
@@ -320,8 +328,8 @@ struct UnblockGauntletView: View {
     }
 
     private func highlightedTarget() -> AttributedString {
-        let targetChars = Array(targetConfession)
-        let typedChars = Array(typedConfession)
+        let targetChars = Array(vm.targetConfession)
+        let typedChars = Array(vm.typedConfession)
         var result = AttributedString()
 
         var mismatchFound = false
@@ -348,11 +356,11 @@ struct UnblockGauntletView: View {
     private var stage3View: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text(dodgeStatusText)
+                Text(vm.dodgeStatusText)
                     .font(.system(size: 13.5, weight: .semibold))
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer()
-                Text("\(dodgeClicks) / 5")
+                Text("\(vm.dodgeClicks) / 5")
                     .font(.system(size: 14, weight: .heavy, design: .monospaced))
                     .foregroundStyle(.red)
             }
@@ -367,13 +375,13 @@ struct UnblockGauntletView: View {
                                 .foregroundStyle(Color.primary.opacity(0.16))
                         )
 
-                    if dodgeClicks < 5 {
-                        let label = Roasts.dodgeButtonLabels[min(dodgeClicks, Roasts.dodgeButtonLabels.count - 1)]
+                    if vm.dodgeClicks < 5 {
+                        let label = Roasts.dodgeButtonLabels[min(vm.dodgeClicks, Roasts.dodgeButtonLabels.count - 1)]
                         Button {
-                            dodgeClicks += 1
-                            dodgeStatusText = Roasts.dodgeTaunts[min(dodgeClicks, Roasts.dodgeTaunts.count - 1)]
-                            if dodgeClicks < 5 {
-                                dodgesLeftForTarget = dodgeClicks >= 2 ? 2 : 1
+                            vm.dodgeClicks += 1
+                            vm.dodgeStatusText = Roasts.dodgeTaunts[min(vm.dodgeClicks, Roasts.dodgeTaunts.count - 1)]
+                            if vm.dodgeClicks < 5 {
+                                vm.dodgesLeftForTarget = vm.dodgeClicks >= 2 ? 2 : 1
                                 moveTargetRandomly(within: geo.size)
                             }
                         } label: {
@@ -385,11 +393,11 @@ struct UnblockGauntletView: View {
                                 .background(Capsule().fill(Color.red))
                         }
                         .buttonStyle(.plain)
-                        .position(clampedPosition(targetPosition, in: geo.size))
+                        .position(clampedPosition(vm.targetPosition, in: geo.size))
                         .onHover { hovering in
-                            if hovering && dodgesLeftForTarget > 0 {
-                                dodgesLeftForTarget -= 1
-                                dodgeStatusText = "Too slow! Chasing tweets around a box like a cat with a laser pointer."
+                            if hovering && vm.dodgesLeftForTarget > 0 {
+                                vm.dodgesLeftForTarget -= 1
+                                vm.dodgeStatusText = "Too slow! Chasing tweets around a box like a cat with a laser pointer."
                                 withAnimation(.spring(response: 0.22, dampingFraction: 0.72)) {
                                     moveTargetRandomly(within: geo.size)
                                 }
@@ -414,14 +422,14 @@ struct UnblockGauntletView: View {
             HStack {
                 Spacer()
                 Button("Proceed To Math Punishment →") {
-                    currentMath = MathChallenge.generate()
-                    mathInput = ""
-                    mathFeedback = nil
-                    stage = 4
+                    vm.currentMath = MathChallenge.generate()
+                    vm.mathInput = ""
+                    vm.mathFeedback = nil
+                    vm.stage = 4
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(.red)
-                .disabled(dodgeClicks < 5)
+                .disabled(vm.dodgeClicks < 5)
             }
         }
     }
@@ -446,15 +454,15 @@ struct UnblockGauntletView: View {
             y: CGFloat.random(in: padY...maxY)
         )
         for _ in 0..<8 {
-            let dx = candidate.x - targetPosition.x
-            let dy = candidate.y - targetPosition.y
+            let dx = candidate.x - vm.targetPosition.x
+            let dy = candidate.y - vm.targetPosition.y
             if hypot(dx, dy) > 130 { break }
             candidate = CGPoint(
                 x: CGFloat.random(in: padX...maxX),
                 y: CGFloat.random(in: padY...maxY)
             )
         }
-        targetPosition = candidate
+        vm.targetPosition = candidate
     }
 
     // MARK: - Stage 4: Prefrontal Cortex Check
@@ -468,8 +476,8 @@ struct UnblockGauntletView: View {
             HStack(spacing: 8) {
                 ForEach(0..<3, id: \.self) { idx in
                     HStack(spacing: 6) {
-                        Image(systemName: idx < mathSolved ? "checkmark.circle.fill" : "circle")
-                            .foregroundStyle(idx < mathSolved ? .green : .secondary)
+                        Image(systemName: idx < vm.mathSolved ? "checkmark.circle.fill" : "circle")
+                            .foregroundStyle(idx < vm.mathSolved ? .green : .secondary)
                         Text("Problem \(idx + 1)")
                             .font(.system(size: 12, weight: .semibold))
                     }
@@ -477,19 +485,19 @@ struct UnblockGauntletView: View {
                     .padding(.vertical, 6)
                     .background(
                         RoundedRectangle(cornerRadius: 8)
-                            .fill(idx < mathSolved ? Color.green.opacity(0.14) : Color.primary.opacity(0.04))
+                            .fill(idx < vm.mathSolved ? Color.green.opacity(0.14) : Color.primary.opacity(0.04))
                     )
                 }
             }
 
-            if mathSolved < 3 {
+            if vm.mathSolved < 3 {
                 VStack(spacing: 14) {
-                    Text(currentMath.prompt)
+                    Text(vm.currentMath.prompt)
                         .font(.system(size: 36, weight: .bold, design: .rounded))
                         .monospacedDigit()
 
                     HStack(spacing: 10) {
-                        TextField("Answer", text: $mathInput)
+                        TextField("Answer", text: $vm.mathInput)
                             .textFieldStyle(.roundedBorder)
                             .font(.system(size: 18, design: .monospaced))
                             .frame(width: 140)
@@ -501,7 +509,7 @@ struct UnblockGauntletView: View {
                             .tint(.red)
                     }
 
-                    if let mathFeedback {
+                    if let mathFeedback = vm.mathFeedback {
                         Text(mathFeedback)
                             .font(.system(size: 12.5, weight: .medium))
                             .foregroundStyle(.orange)
@@ -528,35 +536,35 @@ struct UnblockGauntletView: View {
             HStack {
                 Spacer()
                 Button("Final Step: The Hold of Shame →") {
-                    stage = 5
+                    vm.stage = 5
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(.red)
-                .disabled(mathSolved < 3)
+                .disabled(vm.mathSolved < 3)
             }
         }
     }
 
     private func checkMathAnswer() {
-        if currentMath.isCorrect(mathInput) {
-            mathSolved += 1
-            mathInput = ""
-            mathFeedback = nil
-            if mathSolved < 3 {
-                currentMath = MathChallenge.generate()
+        if vm.currentMath.isCorrect(vm.mathInput) {
+            vm.mathSolved += 1
+            vm.mathInput = ""
+            vm.mathFeedback = nil
+            if vm.mathSolved < 3 {
+                vm.currentMath = MathChallenge.generate()
             }
         } else {
-            mathFeedback = Roasts.random(from: Roasts.mathWrongRoasts)
-            mathInput = ""
-            currentMath = MathChallenge.generate()
+            vm.mathFeedback = Roasts.random(from: Roasts.mathWrongRoasts)
+            vm.mathInput = ""
+            vm.currentMath = MathChallenge.generate()
         }
     }
 
     // MARK: - Stage 5: The 15-Second Hold of Shame
 
     private var stage5View: some View {
-        let progress = min(1.0, holdElapsed / holdTargetSeconds)
-        let tickerText = Roasts.holdTicker.last(where: { holdElapsed >= $0.threshold })?.text
+        let progress = min(1.0, vm.holdElapsed / holdTargetSeconds)
+        let tickerText = Roasts.holdTicker.last(where: { vm.holdElapsed >= $0.threshold })?.text
             ?? Roasts.holdTicker[0].text
 
         return VStack(alignment: .leading, spacing: 16) {
@@ -582,16 +590,16 @@ struct UnblockGauntletView: View {
 
             Text(tickerText)
                 .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(holdCompleted ? .orange : .primary)
+                .foregroundStyle(vm.holdCompleted ? .orange : .primary)
                 .fixedSize(horizontal: false, vertical: true)
 
-            if let earlyReleaseNote {
+            if let earlyReleaseNote = vm.earlyReleaseNote {
                 Text(earlyReleaseNote)
                     .font(.system(size: 12.5, weight: .semibold))
                     .foregroundStyle(.red)
             }
 
-            if !holdCompleted {
+            if !vm.holdCompleted {
                 // Press-and-hold bar button
                 ZStack(alignment: .leading) {
                     RoundedRectangle(cornerRadius: 12)
@@ -604,9 +612,9 @@ struct UnblockGauntletView: View {
                     }
 
                     HStack {
-                        Image(systemName: isHolding ? "hand.tap.fill" : "hand.tap")
-                        Text(isHolding
-                             ? String(format: "HOLDING... %.1fs / %.0fs (don't let go)", holdElapsed, holdTargetSeconds)
+                        Image(systemName: vm.isHolding ? "hand.tap.fill" : "hand.tap")
+                        Text(vm.isHolding
+                             ? String(format: "HOLDING... %.1fs / %.0fs (don't let go)", vm.holdElapsed, holdTargetSeconds)
                              : "PRESS AND HOLD FOR 15 SECONDS")
                             .font(.system(size: 14, weight: .heavy, design: .monospaced))
                     }
@@ -618,13 +626,13 @@ struct UnblockGauntletView: View {
                 .gesture(
                     DragGesture(minimumDistance: 0)
                         .onChanged { _ in
-                            if !isHolding {
-                                earlyReleaseNote = nil
-                                isHolding = true
+                            if !vm.isHolding {
+                                vm.earlyReleaseNote = nil
+                                vm.isHolding = true
                             }
                         }
                         .onEnded { _ in
-                            isHolding = false
+                            vm.isHolding = false
                         }
                 )
             } else {
@@ -669,7 +677,7 @@ struct UnblockGauntletView: View {
                         .disabled(controller.isBusy)
                     }
 
-                    if let unblockError {
+                    if let unblockError = vm.unblockError {
                         Text(unblockError)
                             .font(.system(size: 12))
                             .foregroundStyle(.red)
@@ -682,13 +690,13 @@ struct UnblockGauntletView: View {
     }
 
     private func performUnblock(relockAfter: TimeInterval?) {
-        unblockError = nil
+        vm.unblockError = nil
         controller.completeUnblock(relockAfter: relockAfter) { result in
             switch result {
             case .success:
                 onClose()
             case .failure(let error):
-                unblockError = error.localizedDescription
+                vm.unblockError = error.localizedDescription
             }
         }
     }
